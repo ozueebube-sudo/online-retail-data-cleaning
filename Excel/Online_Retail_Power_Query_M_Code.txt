@@ -1,0 +1,145 @@
+ONLINE RETAIL — POWER QUERY M CODE
+Five queries transcribed from the user's numbered message.
+The expressions below are preserved as supplied; comments outside the code explain their purpose.
+Use each query in the corresponding Power Query query, not all in one query.
+
+
+========================================================================================
+QUERY 1 — TEXT CLEANING FROM TABLE2
+========================================================================================
+
+let
+    Source = Excel.CurrentWorkbook(){[Name="Table2"]}[Content],
+    #"Changed Type" = Table.TransformColumnTypes(Source,{{"InvoiceNo", type text}, {"StockCode", type text}, {"Description", type text}}),
+    #"Trimmed Text" = Table.TransformColumns(#"Changed Type",{{"InvoiceNo", Text.Trim, type text}}),
+    #"Cleaned Text" = Table.TransformColumns(#"Trimmed Text",{{"InvoiceNo", Text.Clean, type text}}),
+    #"Trimmed Text1" = Table.TransformColumns(#"Cleaned Text",{{"StockCode", Text.Trim, type text}, {"Description", Text.Trim, type text}}),
+    #"Cleaned Text2" = Table.TransformColumns(#"Trimmed Text1",{{"Description", Text.Clean, type text}}),
+    #"Cleaned Text1" = Table.TransformColumns(#"Cleaned Text2",{{"StockCode", Text.Clean, type text}})
+in
+    #"Cleaned Text1"
+
+========================================================================================
+QUERY 2 — DESCRIPTION STANDARDISATION LOOKUP
+========================================================================================
+
+let
+    Source = Raw_Data_Source,
+    #"Grouped Rows" = Table.Group(Source, {"StockCode", "Description"}, {{"Description_Count", each Table.RowCount(_), Int64.Type}}),
+    #"Sorted Rows" = Table.Sort(#"Grouped Rows",{{"StockCode", Order.Ascending}}),
+    #"Filtered Rows" = Table.SelectRows(#"Sorted Rows", each ([Description] <> null)),
+    #"Grouped Rows1" = Table.Group(#"Filtered Rows", {"StockCode"}, {{"ALLDescriptions", each _, type table [StockCode=text, Description=text, Description_Count=number]}}),
+    #"Added Custom" = Table.AddColumn(#"Grouped Rows1", "MostFrequentDistribution", each Table.FirstN(
+    Table.Sort(
+        [ALLDescriptions],
+        {{"Description_Count", Order.Descending}}
+    ),
+    1
+)),
+    #"Expanded MostFrequentDistribution" = Table.ExpandTableColumn(#"Added Custom", "MostFrequentDistribution", {"Description", "Description_Count"}, {"Description", "Description_Count"}),
+    #"Removed Columns" = Table.RemoveColumns(#"Expanded MostFrequentDistribution",{"ALLDescriptions"}),
+    #"Renamed Columns" = Table.RenameColumns(#"Removed Columns",{{"Description", "MostFrequentDistribution"}})
+in
+    #"Renamed Columns"
+
+========================================================================================
+QUERY 3 — DESCRIPTION_CLEANING_WORKING (MAIN TRANSFORMATION QUERY)
+========================================================================================
+
+let
+    Source = Table.NestedJoin(Raw_Data_Source, {"StockCode"}, Description_Standardization_Lookup, {"StockCode"}, "Description_Frequency", JoinKind.LeftOuter),
+    #"Expanded Description_Frequency" = Table.ExpandTableColumn(Source, "Description_Frequency", {"MostFrequentDistribution"}, {"MostFrequentDistribution"}),
+    #"Filtered Rows" = Table.SelectRows(#"Expanded Description_Frequency", each true),
+    #"Sorted Rows" = Table.Sort(#"Filtered Rows",{{"StockCode", Order.Ascending}}),
+    #"Filtered Rows1" = Table.SelectRows(#"Sorted Rows", each true),
+    #"Added Custom" = Table.AddColumn(#"Filtered Rows1", "Description_Final", each if [Description] = null or Text.Trim(Text.From([Description])) = ""
+then [MostFrequentDistribution]
+else [Description]),
+    #"Removed Columns" = Table.RemoveColumns(#"Added Custom",{"MostFrequentDistribution", "Description"}),
+    #"Renamed Columns" = Table.RenameColumns(#"Removed Columns",{{"Description_Final", "Description"}}),
+    #"Reordered Columns" = Table.ReorderColumns(#"Renamed Columns",{"InvoiceNo", "StockCode", "Description", "Quantity", "InvoiceDate", "UnitPrice", "CustomerID", "Country"}),
+    #"Filtered Rows2" = Table.SelectRows(#"Reordered Columns", each true),
+    #"Capitalized Each Word" = Table.TransformColumns(#"Filtered Rows2",{{"Description", Text.Proper, type text}}),
+    #"Replaced Value" = Table.ReplaceValue(#"Capitalized Each Word","unknown","",Replacer.ReplaceValue,{"Quantity"}),
+    #"Added Custom1" = Table.AddColumn(#"Replaced Value", "InvoiceDate_Standardized", each if [InvoiceDate] = null then null 
+else
+let t = Text.Trim(Text.From([InvoiceDate])) in
+if t = "" then null
+else if Text.EndsWith(t, "AM") or Text.EndsWith(t, "PM") then
+  try DateTime.FromText(t, [Culture="en-US"]) otherwise null
+else if Text.Contains(t, "/") then
+  let
+    parts = Text.Split(Text.Split(t, " "){0}, "/"),
+    a = try Number.From(parts{0}) otherwise 0,
+    b = try Number.From(parts{1}) otherwise 0
+  in
+    if a > 12 then try DateTime.FromText(t, [Culture="en-GB"]) otherwise null
+    else if b > 12 then try DateTime.FromText(t, [Culture="en-US"]) otherwise null
+    else try DateTime.FromText(t, [Culture="en-GB"]) otherwise null
+else try DateTime.FromText(t, [Culture="en-US"]) otherwise null),
+    #"Added Custom2" = Table.AddColumn(#"Added Custom1", "InvoiceDate_Flag", each if [InvoiceDate] = null then "Missing"
+else if [InvoiceDate_Standardized] = null then "Invalid"
+else "OK"),
+    #"Reordered Columns1" = Table.ReorderColumns(#"Added Custom2",{"InvoiceNo", "StockCode", "Description", "Quantity", "InvoiceDate", "InvoiceDate_Standardized", "InvoiceDate_Flag", "UnitPrice", "CustomerID", "Country"}),
+    #"Added Custom3" = Table.AddColumn(#"Reordered Columns1", "Ambiguity_Check", each let t = Text.Trim(Text.From([InvoiceDate] ?? "")) in
+if [InvoiceDate] = null or t = "" then "Missing"
+else if Text.Contains(t, "/") and not (Text.EndsWith(t, "AM") or Text.EndsWith(t, "PM")) then
+  let
+    parts = Text.Split(Text.Split(t, " "){0}, "/"),
+    a = try Number.From(parts{0}) otherwise 0,
+    b = try Number.From(parts{1}) otherwise 0
+  in
+    if a <= 12 and b <= 12 and a <> b then "Ambiguous" else "Clear"
+else "Clear"),
+    #"Reordered Columns2" = Table.ReorderColumns(#"Added Custom3",{"InvoiceNo", "StockCode", "Description", "Quantity", "InvoiceDate", "InvoiceDate_Standardized", "InvoiceDate_Flag", "Ambiguity_Check", "UnitPrice", "CustomerID", "Country"}),
+    #"Changed Type" = Table.TransformColumnTypes(#"Reordered Columns2",{{"InvoiceDate_Standardized", type datetime}}),
+    #"Renamed Columns1" = Table.RenameColumns(#"Changed Type",{{"InvoiceDate_Standardized", "InvoiceDate_Clean"}}),
+    #"Removed Columns1" = Table.RemoveColumns(#"Renamed Columns1",{"Ambiguity_Check", "InvoiceDate_Flag", "InvoiceDate"}),
+    #"Replaced Value1" = Table.ReplaceValue(#"Removed Columns1","price unavailable",null,Replacer.ReplaceValue,{"UnitPrice"}),
+    Custom1 = Table.TransformColumns(#"Replaced Value1", {{"Quantity", each if _ = null or Text.Trim(Text.From(_)) = "" then null else _}}),
+    Custom2 = Table.TransformColumns(Custom1, {{"UnitPrice", each if _ = null then null else try Number.From(Text.Select(Text.From(_), {"0".."9","."})) otherwise null}}),
+    Custom3 = Table.TransformColumns(Custom2, {{"Quantity", each if _ = null then null else let t = Text.Lower(Text.Trim(Text.From(_))) in if t = "six" then 6 else try Number.From(t) otherwise null}}),
+    #"Changed Type1" = Table.TransformColumnTypes(Custom3,{{"Quantity", Int64.Type}, {"UnitPrice", type number}}),
+    #"Replaced Value2" = Table.ReplaceValue(#"Changed Type1","N/A",null,Replacer.ReplaceValue,{"CustomerID"}),
+    #"Changed Type2" = Table.TransformColumnTypes(#"Replaced Value2",{{"CustomerID", type text}}),
+    #"Capitalized Each Word1" = Table.TransformColumns(#"Changed Type2",{{"Country", Text.Proper, type text}}),
+    #"Replaced Value3" = Table.ReplaceValue(#"Capitalized Each Word1","Frnace","France",Replacer.ReplaceText,{"Country"}),
+    #"Replaced Value4" = Table.ReplaceValue(#"Replaced Value3","United Kngdom","United Kingdom",Replacer.ReplaceText,{"Country"}),
+    #"Replaced Value5" = Table.ReplaceValue(#"Replaced Value4","Belguim","Belgium",Replacer.ReplaceText,{"Country"}),
+    #"Replaced Value6" = Table.ReplaceValue(#"Replaced Value5","Germny","Germany",Replacer.ReplaceText,{"Country"}),
+    #"Replaced Value7" = Table.ReplaceValue(#"Replaced Value6","Portugla","Portugal ",Replacer.ReplaceText,{"Country"}),
+    #"Replaced Value8" = Table.ReplaceValue(#"Replaced Value7","Spian","Spain",Replacer.ReplaceText,{"Country"})
+in
+    #"Replaced Value8"
+
+========================================================================================
+QUERY 4 — COUNTRY CORRECTION LOOKUP
+========================================================================================
+
+let
+    Source = Description_Cleaning_Working,
+    #"Removed Other Columns" = Table.SelectColumns(Source,{"Country"}),
+    #"Removed Duplicates" = Table.Distinct(#"Removed Other Columns"),
+    #"Added Custom" = Table.AddColumn(#"Removed Duplicates", "Correct", each [Country]),
+    #"Replaced Value" = Table.ReplaceValue(#"Added Custom","U.K.","UK",Replacer.ReplaceText,{"Correct"}),
+    #"Replaced Value1" = Table.ReplaceValue(#"Replaced Value","Uk","UK",Replacer.ReplaceText,{"Correct"}),
+    #"Replaced Value2" = Table.ReplaceValue(#"Replaced Value1","Eire","Ireland",Replacer.ReplaceText,{"Correct"}),
+    #"Replaced Value3" = Table.ReplaceValue(#"Replaced Value2","Usa","USA",Replacer.ReplaceText,{"Correct"}),
+    #"Replaced Value4" = Table.ReplaceValue(#"Replaced Value3","UK","United Kingdom ",Replacer.ReplaceText,{"Correct"}),
+    #"Replaced Value5" = Table.ReplaceValue(#"Replaced Value4","Rsa","RSA",Replacer.ReplaceText,{"Correct"})
+in
+    #"Replaced Value5"
+
+========================================================================================
+QUERY 5 — FINAL COUNTRY MERGE AND DUPLICATE REMOVAL
+========================================================================================
+
+let
+    Source = Table.NestedJoin(Description_Cleaning_Working, {"Country"}, Country_correction_Lookup, {"Country"}, "Country_correct", JoinKind.LeftOuter),
+    #"Expanded Country_correct" = Table.ExpandTableColumn(Source, "Country_correct", {"Correct"}, {"Correct"}),
+    #"Trimmed Text" = Table.TransformColumns(#"Expanded Country_correct",{{"Correct", Text.Trim, type text}}),
+    #"Removed Columns" = Table.RemoveColumns(#"Trimmed Text",{"Country"}),
+    #"Renamed Columns" = Table.RenameColumns(#"Removed Columns",{{"Correct", "Country"}}),
+    #"Removed Duplicates" = Table.Distinct(#"Renamed Columns")
+in
+    #"Removed Duplicates"
