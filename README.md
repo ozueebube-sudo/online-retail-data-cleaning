@@ -32,7 +32,7 @@ The repository includes the following CSV files:
 | `Raw_Dirty_Data.csv` | Original, deliberately messy training dataset | 50,500 | 8 |
 | `Final_Cleaned_data.csv` | Cleaned working dataset after the Excel and Power Query cleaning process | 49,953 | 8 |
 
-The repository also includes `Online_Retail_Power_Query_M_Code.txt`, which contains the M code used for the five Power Query queries created during the cleaning process and the `Power_Query_cleaning _handbook`, which explains the queries and the cleaning decisions step by step.
+The repository also includes `Online_Retail_Power_Query_M_Code.txt`, which contains the M code used for the five Power Query queries created during the cleaning process and the `Power_Query_cleaning _handbook.pdf`, which explains the queries and the cleaning decisions step by step.
 
 | Column | Description |
 |---|---|
