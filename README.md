@@ -1,6 +1,32 @@
 
 # Online Retail Data Cleaning Project
 
+## Table of Contents
+
+1. [About this project](#about-this-project)
+2. [Project objectives](#project-objectives)
+3. [Dataset overview](#dataset-overview)
+4. [Workbook structure](#workbook-structure)
+5. [Data cleaning process](#data-cleaning-process)
+   - [Preserving the raw data](#1-preserving-the-raw-data)
+   - [Description standardisation](#2-description-standardisation)
+   - [Excel Copilot](#3-excel-copilot)
+   - [Country standardisation](#4-country-standardisation)
+   - [Quantity cleaning](#5-quantity-cleaning)
+   - [UnitPrice cleaning](#6-unitprice-cleaning)
+   - [Identifier standardisation](#7-identifier-standardisation)
+   - [Duplicate investigation](#8-duplicate-investigation)
+6. [Results from the saved workbook](#results-from-the-saved-workbook)
+7. [Outstanding validation findings](#outstanding-validation-findings)
+8. [Tools used](#tools-used)
+9. [Project phases](#project-phases)
+   - [Phase 1: Excel Data Cleaning](#phase-1-excel-data-cleaning)
+   - [Phase 2: Python Data Cleaning](#phase-2-python-data-cleaning)
+10. [Power Query Automation and Reusability](#power-query-automation-and-reusability)
+11. [What I learned](#what-i-learned)
+12. [Source acknowledgement](#source-acknowledgement)
+
+
 ## About this project
 
 This project focuses on cleaning a deliberately messy version of the UCI Online Retail dataset using Microsoft Excel. The training workbook was prepared using Python's OpenPyXL library. It was intentionally made difficult to provide hands-on experience with the kinds of data-quality problems that can occur in real datasets.
