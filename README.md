@@ -21,7 +21,7 @@ This is the first phase of a larger project. The same dataset will also be clean
 
 ## Dataset overview
 
-The workbook contains approximately 50,500 rows in the original raw-data sheet and eight columns.
+The `Online_Retail_Data_Cleaning_Final.xlsx` workbook contains approximately 50,500 rows in the original raw-data sheet and eight columns.
 
 ### Dataset files
 
