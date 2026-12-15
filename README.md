@@ -174,6 +174,17 @@ The same dataset will be cleaned using Python and Pandas. The Python notebook an
 
 The two approaches will then be compared to highlight their methods, results and practical differences.
 
+## Power Query Automation and Reusability
+
+I also explored how to make the cleaning process reusable with Power Query. Instead of repeating the same steps every time I work with a new dataset, I organised the queries around a main source query called `Raw_Data_Source`, which supplies data to the other dependent queries.
+
+The source query reads from an Excel table named `Table2`. When I have a new dataset with the same structure, I can replace the existing data in `Table2` and click **Data → Refresh All**. Power Query then runs the saved cleaning steps again and updates the cleaned output.
+
+If the new dataset is stored in a table with a different name, I only need to update the source reference in `Raw_Data_Source`. The other dependent queries can remain unchanged.
+
+This helped me understand how to turn a one-time data-cleaning exercise into a process that I can reuse with new datasets.
+
+
 ## What I learned
 
 This exercise reinforced that data cleaning involves much more than removing blanks, changing formats or deleting repeated rows.
