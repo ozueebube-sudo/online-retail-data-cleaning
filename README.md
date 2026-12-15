@@ -23,6 +23,17 @@ This is the first phase of a larger project. The same dataset will also be clean
 
 The workbook contains approximately 50,500 rows in the original raw-data sheet and eight columns.
 
+### Dataset files
+
+The repository includes the following CSV files:
+
+| File | Description | Rows | Columns |
+|---|---|---:|---:|
+| `Raw_Dirty_Data.csv` | Original, deliberately messy training dataset | 50,500 | 8 |
+| `Final_Cleaned_data.csv` | Cleaned working dataset after the Excel and Power Query cleaning process | 49,953 | 8 |
+
+The repository also includes `Online_Retail_Power_Query_M_Code.txt`, which contains the M code used for the five Power Query queries created during the cleaning process.
+
 | Column | Description |
 |---|---|
 | InvoiceNo | Invoice or transaction identifier |
